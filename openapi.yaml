@@ -1,0 +1,792 @@
+openapi: 3.1.0
+info:
+  title: Grocery Orchestrator
+  version: 0.1.0
+  description: |
+    Process-centric service of the Grocery List Manager and the only entry point of the frontend.
+    It validates the bearer token through `grocery-sso-service` and composes the backend, the
+    categorizer and the Telegram adapter. It is stateless and never touches the database.
+
+    Every route under `/api/v1` needs `Authorization: Bearer <token>`, the access token that
+    `grocery-sso-service` returns after the Authentik login. Request bodies are validated by the
+    backend: its `400`, `404` and `409` answers are passed through unchanged, and a list of another
+    user answers `404`. Errors always have the body `{ "error": "<message>" }`.
+  license:
+    name: GPL-3.0-or-later
+    identifier: GPL-3.0-or-later
+servers:
+  - url: http://localhost:8004
+    description: Local Docker Compose stack
+tags:
+  - name: Service
+    description: Health and documentation, no token needed
+  - name: Profile
+    description: The current user and the Telegram link
+  - name: Lists
+    description: Grocery lists of the current user
+  - name: Items
+    description: Items of a list
+  - name: Processes
+    description: Compositions of several services (categorize, share on Telegram)
+
+paths:
+  /health:
+    get:
+      tags: [Service]
+      summary: Liveness probe
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: The service is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+              example: { status: ok }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /openapi.json:
+    get:
+      tags: [Service]
+      summary: This OpenAPI document as JSON
+      description: The same document is browsable at `/api/docs`.
+      operationId: getOpenApi
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/json:
+              schema: { type: object }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/me:
+    get:
+      tags: [Profile]
+      summary: Current user
+      description: |
+        Identity from the token (SSO service) plus `telegram_chat_id`, the Telegram link kept by
+        the backend. `null` means Telegram is not linked yet.
+      operationId: getMe
+      responses:
+        '200':
+          description: The current user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Me' }
+              examples:
+                linked:
+                  summary: Telegram linked
+                  value:
+                    data:
+                      id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                      username: anna
+                      email: anna@example.com
+                      exp: 1795000000
+                      telegram_chat_id: '123456789'
+                notLinked:
+                  summary: Telegram not linked
+                  value:
+                    data:
+                      id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                      username: anna
+                      email: null
+                      exp: 1795000000
+                      telegram_chat_id: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/me/telegram:
+    put:
+      tags: [Profile]
+      summary: Link Telegram
+      description: |
+        Saves the chat id that the bot sends when the user writes `/start` to it. Sharing a list
+        on Telegram needs this link.
+      operationId: linkTelegram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TelegramLinkInput' }
+            examples:
+              string:
+                summary: Chat id as a string
+                value: { chat_id: '123456789' }
+              number:
+                summary: Chat id as a number
+                value: { chat_id: 123456789 }
+      responses:
+        '200':
+          description: Telegram linked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [telegram_chat_id]
+                    properties:
+                      telegram_chat_id: { type: string, pattern: '^-?\d{1,20}$' }
+              example: { data: { telegram_chat_id: '123456789' } }
+        '400':
+          description: The chat id is missing or is not a number.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: chat_id must be the number the bot sent you. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Profile]
+      summary: Unlink Telegram
+      operationId: unlinkTelegram
+      responses:
+        '204': { description: Telegram unlinked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/departments:
+    get:
+      tags: [Lists]
+      summary: Supermarket departments
+      description: The 8 departments of the categorizer, in display order, for the manual category dropdown.
+      operationId: listDepartments
+      responses:
+        '200':
+          description: The departments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Department' }
+              example:
+                data: [Produce, Meat & Fish, Dairy, Bakery, Pantry, Beverages, Household, Other]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/lists:
+    get:
+      tags: [Lists]
+      summary: Lists of the current user
+      description: One page of lists, newest first.
+      operationId: listLists
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200':
+          description: A page of lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, limit, offset]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/List' }
+                  limit: { type: integer }
+                  offset: { type: integer }
+              example:
+                data:
+                  - id: 2
+                    owner_id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                    list_name: Weekend barbecue
+                    last_ts: '2026-11-30T18:20:00Z'
+                  - id: 1
+                    owner_id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                    list_name: Weekly groceries
+                    last_ts: '2026-11-28T09:15:00Z'
+                limit: 100
+                offset: 0
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Lists]
+      summary: Create a list
+      operationId: createList
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListNameInput' }
+            example: { list_name: Weekly groceries }
+      responses:
+        '201':
+          description: List created.
+          headers:
+            Location:
+              description: URL of the new list.
+              schema: { type: string }
+              example: /api/v1/lists/1
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListResponse' }
+              example:
+                data:
+                  id: 1
+                  owner_id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                  list_name: Weekly groceries
+                  last_ts: '2026-11-28T09:15:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/lists/{listId}:
+    parameters:
+      - { $ref: '#/components/parameters/ListId' }
+    get:
+      tags: [Lists]
+      summary: A list with all its items
+      description: The list and **all** its items, read from the backend in parallel.
+      operationId: getList
+      responses:
+        '200':
+          description: The list and its items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ListWithItems' }
+              example:
+                data:
+                  id: 1
+                  owner_id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                  list_name: Weekly groceries
+                  last_ts: '2026-11-28T09:15:00Z'
+                  items:
+                    - id: 11
+                      list_id: 1
+                      item_name: bread
+                      category: null
+                      quantity: 1
+                      last_added_at: '2026-11-28T09:16:00Z'
+                    - id: 10
+                      list_id: 1
+                      item_name: milk
+                      category: Dairy
+                      quantity: 2
+                      last_added_at: '2026-11-28T09:15:30Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      tags: [Lists]
+      summary: Rename a list
+      operationId: renameList
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListNameInput' }
+            example: { list_name: Groceries for the week }
+      responses:
+        '200':
+          description: List renamed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListResponse' }
+              example:
+                data:
+                  id: 1
+                  owner_id: 8f0c3c1e5b2a4d7e9a1b2c3d4e5f6a7b
+                  list_name: Groceries for the week
+                  last_ts: '2026-11-28T09:15:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Lists]
+      summary: Delete a list and its items
+      operationId: deleteList
+      responses:
+        '204': { description: List and its items deleted. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/lists/{listId}/items:
+    parameters:
+      - { $ref: '#/components/parameters/ListId' }
+    post:
+      tags: [Items]
+      summary: Add an item to a list
+      description: Without `category` the item stays uncategorized until the Categorize button is pressed.
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemInput' }
+            examples:
+              nameOnly:
+                summary: Only the name (quantity 1, no category)
+                value: { item_name: bread }
+              full:
+                summary: Name, quantity and category
+                value: { item_name: milk, quantity: 2, category: Dairy }
+      responses:
+        '201':
+          description: Item added.
+          headers:
+            Location:
+              description: URL of the new item.
+              schema: { type: string }
+              example: /api/v1/lists/1/items/10
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemResponse' }
+              example:
+                data:
+                  id: 10
+                  list_id: 1
+                  item_name: milk
+                  category: Dairy
+                  quantity: 2
+                  last_added_at: '2026-11-28T09:15:30Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/lists/{listId}/items/{itemId}:
+    parameters:
+      - { $ref: '#/components/parameters/ListId' }
+      - { $ref: '#/components/parameters/ItemId' }
+    patch:
+      tags: [Items]
+      summary: Change an item
+      description: Only the fields in the body change. `category` set to `null` makes the item uncategorized again.
+      operationId: updateItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemPatch' }
+            examples:
+              quantity:
+                summary: Change the quantity
+                value: { quantity: 3 }
+              category:
+                summary: Set the department by hand
+                value: { category: Bakery }
+      responses:
+        '200':
+          description: Item changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemResponse' }
+              example:
+                data:
+                  id: 10
+                  list_id: 1
+                  item_name: milk
+                  category: Dairy
+                  quantity: 3
+                  last_added_at: '2026-11-28T09:15:30Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Items]
+      summary: Remove an item
+      operationId: deleteItem
+      responses:
+        '204': { description: Item removed. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/lists/{listId}/categorize:
+    parameters:
+      - { $ref: '#/components/parameters/ListId' }
+    post:
+      tags: [Processes]
+      summary: Categorize the items without a department
+      description: |
+        Composes backend, categorizer and backend. Reads all the items of the list, sends **only
+        those with no category** to the categorizer, then saves each answer on its item. Items that
+        already have a category are never touched, so pressing the button again only handles the
+        items added since.
+
+        If the categorizer fails nothing is written (`502`/`503`). The backend has no multi-item
+        transaction: an item that could not be saved is listed in `summary.failed` and the answer
+        is still `200`; calling again retries it.
+      operationId: categorizeList
+      responses:
+        '200':
+          description: All the items of the list, with the new categories, and what happened.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CategorizeResult' }
+              examples:
+                allSaved:
+                  summary: Two items categorized, one already had a category
+                  value:
+                    data:
+                      items:
+                        - { id: 12, list_id: 1, item_name: dish soap, category: Household, quantity: 1, last_added_at: '2026-11-28T09:17:00Z' }
+                        - { id: 11, list_id: 1, item_name: bread, category: Bakery, quantity: 1, last_added_at: '2026-11-28T09:16:00Z' }
+                        - { id: 10, list_id: 1, item_name: milk, category: Dairy, quantity: 2, last_added_at: '2026-11-28T09:15:30Z' }
+                      summary: { categorized: 2, skipped: 1, failed: [] }
+                oneFailed:
+                  summary: One save failed and can be retried
+                  value:
+                    data:
+                      items:
+                        - { id: 11, list_id: 1, item_name: bread, category: null, quantity: 1, last_added_at: '2026-11-28T09:16:00Z' }
+                        - { id: 10, list_id: 1, item_name: milk, category: Dairy, quantity: 2, last_added_at: '2026-11-28T09:15:30Z' }
+                      summary:
+                        categorized: 1
+                        skipped: 0
+                        failed:
+                          - { item_id: 11, item_name: bread, category: Bakery, error: Backend unavailable. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/v1/lists/{listId}/share/telegram:
+    parameters:
+      - { $ref: '#/components/parameters/ListId' }
+    post:
+      tags: [Processes]
+      summary: Send the list to the user's Telegram chat
+      description: |
+        Composes backend, categorizer and Telegram adapter. Reads the user's `telegram_chat_id`,
+        the list and all its items; builds the text with the categorizer, grouped by the **saved**
+        category (items without one go under *Other*); sends it through the Telegram adapter,
+        split in several messages if longer than Telegram allows.
+      operationId: shareListOnTelegram
+      responses:
+        '200':
+          description: The list was sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ShareResult' }
+              example:
+                data:
+                  list_id: 1
+                  messages_sent: 1
+                  total_items: 3
+                  departments:
+                    - { department: Dairy, item_count: 1 }
+                    - { department: Bakery, item_count: 1 }
+                    - { department: Household, item_count: 1 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Telegram is not linked to the user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: 'Telegram is not linked: send /start to the bot and save your chat id.' }
+        '422':
+          description: The list is empty, or the saved chat cannot be reached (wrong id, Start never pressed, bot blocked).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                empty:
+                  value: { error: 'The list is empty: nothing to share.' }
+                unreachable:
+                  value: { error: 'Telegram chat not reachable: open the bot, press Start and check the chat id.' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503':
+          description: A service is down, Telegram is unreachable, or the bot token is not configured.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notConfigured:
+                  value: { error: Telegram bot not configured. }
+                down:
+                  value: { error: Telegram unavailable. }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token returned by `grocery-sso-service` after the Authentik login.
+
+  parameters:
+    ListId:
+      name: listId
+      in: path
+      required: true
+      description: Id of a list of the current user.
+      schema: { type: string, pattern: '^[1-9]\d{0,18}$' }
+      example: '1'
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      description: Id of an item of the list.
+      schema: { type: string, pattern: '^[1-9]\d{0,18}$' }
+      example: '10'
+    Limit:
+      name: limit
+      in: query
+      description: Page size, checked by the backend.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+    Offset:
+      name: offset
+      in: query
+      description: Records to skip, checked by the backend.
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Department:
+      type: string
+      enum: [Produce, Meat & Fish, Dairy, Bakery, Pantry, Beverages, Household, Other]
+    Me:
+      type: object
+      required: [id, username, email, exp, telegram_chat_id]
+      properties:
+        id: { type: string, description: The `sub` claim of the token. }
+        username: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        exp: { type: integer, description: Expiry of the token, Unix seconds. }
+        telegram_chat_id:
+          type: [string, 'null']
+          description: Linked Telegram chat; `null` if not linked.
+    TelegramLinkInput:
+      type: object
+      required: [chat_id]
+      properties:
+        chat_id:
+          description: The chat id the bot sent after `/start`.
+          oneOf:
+            - { type: string, pattern: '^\s*-?\d{1,20}\s*$' }
+            - { type: integer }
+    List:
+      type: object
+      required: [id, owner_id, list_name]
+      properties:
+        id: { type: integer, format: int64 }
+        owner_id: { type: string, description: Always the current user. }
+        list_name: { type: string }
+        last_ts: { type: [string, 'null'], format: date-time, description: Last time an item was added. }
+    ListNameInput:
+      type: object
+      required: [list_name]
+      properties:
+        list_name: { type: string, minLength: 1 }
+    ListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/List' }
+    ListWithItems:
+      allOf:
+        - { $ref: '#/components/schemas/List' }
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Item' }
+    Item:
+      type: object
+      required: [id, list_id, item_name, category, quantity, last_added_at]
+      properties:
+        id: { type: integer, format: int64 }
+        list_id: { type: integer, format: int64 }
+        item_name: { type: string }
+        category:
+          type: [string, 'null']
+          description: Supermarket department; `null` until categorized or set by hand.
+        quantity: { type: number, minimum: 0 }
+        last_added_at: { type: string, format: date-time }
+    ItemInput:
+      type: object
+      required: [item_name]
+      properties:
+        item_name: { type: string, minLength: 1 }
+        category: { type: [string, 'null'] }
+        quantity: { type: number, minimum: 0, default: 1 }
+    ItemPatch:
+      type: object
+      minProperties: 1
+      properties:
+        item_name: { type: string, minLength: 1 }
+        category: { type: [string, 'null'] }
+        quantity: { type: number, minimum: 0 }
+    ItemResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Item' }
+    CategorizeResult:
+      type: object
+      required: [items, summary]
+      properties:
+        items:
+          type: array
+          description: All the items of the list, with the categories just saved.
+          items: { $ref: '#/components/schemas/Item' }
+        summary:
+          type: object
+          required: [categorized, skipped, failed]
+          properties:
+            categorized: { type: integer, description: Items that got a category now. }
+            skipped: { type: integer, description: Items that already had a category. }
+            failed:
+              type: array
+              description: Items whose category could not be saved; calling again retries them.
+              items:
+                type: object
+                required: [item_id, item_name, category, error]
+                properties:
+                  item_id: { type: integer, format: int64 }
+                  item_name: { type: string }
+                  category: { $ref: '#/components/schemas/Department' }
+                  error: { type: string }
+    ShareResult:
+      type: object
+      required: [list_id, messages_sent, total_items, departments]
+      properties:
+        list_id: { type: integer, format: int64 }
+        messages_sent: { type: integer, minimum: 1, description: Telegram messages used (one every 4096 characters). }
+        total_items: { type: integer }
+        departments:
+          type: array
+          description: Departments in the message, in display order.
+          items:
+            type: object
+            required: [department, item_count]
+            properties:
+              department: { $ref: '#/components/schemas/Department' }
+              item_count: { type: integer }
+
+  responses:
+    BadRequest:
+      description: Invalid id, query, or body (the body is validated by the backend).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            badId:
+              value: { error: listId must be a positive integer. }
+            badJson:
+              value: { error: Invalid JSON body. }
+            unknownCategory:
+              summary: category is not one of the departments
+              value: { error: A referenced record does not exist. }
+    Unauthorized:
+      description: The bearer token is missing, invalid, or expired.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            missing:
+              value: { error: Missing bearer token. }
+            invalid:
+              value: { error: Invalid or expired token. }
+    NotFound:
+      description: The list or item does not exist or belongs to another user.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: List not found. }
+    Conflict:
+      description: Rejected by the backend because of the current data.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: A record with the same unique key already exists. }
+    TooManyRequests:
+      description: More than 120 requests in 30 seconds from the same client.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Too many requests. }
+    BadGateway:
+      description: A downstream service gave an unexpected answer (or the backend rejected the credentials the SSO accepted).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Unexpected answer from the backend. }
+    ServiceUnavailable:
+      description: A downstream service (SSO, backend, categorizer) is down or timed out.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            sso:
+              value: { error: Authentication service unavailable. }
+            backend:
+              value: { error: Backend unavailable. }
+
+security:
+  - bearerAuth: []

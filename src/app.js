@@ -12,6 +12,7 @@ const { createShareService } = require('./services/shareService');
 const { authenticate } = require('./middleware/authenticate');
 const { errorHandler } = require('./middleware/errorHandler');
 const { createApiRouter } = require('./routes/api');
+const { mountDocs } = require('./docs');
 
 // Dependencies can be replaced (tests inject fake clients).
 function createApp({
@@ -44,6 +45,7 @@ function createApp({
     app.use(express.json());
 
     app.get('/health', (req, res) => res.json({ status: 'ok' }));
+    mountDocs(app);
     app.use('/api/v1', authenticate(sso), createApiRouter({
         backend, categorizer, listService, categorizeService, shareService,
     }));

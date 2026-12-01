@@ -14,12 +14,18 @@ service, the backend, the categorizer and the Telegram adapter.
 
 ## Endpoints
 
+The full contract, with schemas and JSON examples, is [`openapi.yaml`](openapi.yaml) (OpenAPI
+3.1). The running service serves it at `/api/docs` (Swagger UI) and `/openapi.json`, with no
+token. The tests fail if it does not list exactly the routes of the app, or if an example does
+not match its schema, so update it together with the routes.
+
 All under `/api/v1` need a bearer token. Bodies are validated by the backend, whose
 `400`, `404` and `409` answers are passed through unchanged (a list of another user is `404`).
 
 | Method | Path | Composes |
 |---|---|---|
 | GET | `/health` | none (no token) |
+| GET | `/api/docs`, `/openapi.json` | none (no token): this API's documentation |
 | GET | `/api/v1/me` | SSO identity of the token, plus `telegram_chat_id` from the backend |
 | PUT | `/api/v1/me/telegram` | backend: saves `{ "chat_id": "123456789" }` (the id the bot sent) |
 | DELETE | `/api/v1/me/telegram` | backend: unlinks Telegram |
