@@ -187,6 +187,37 @@ paths:
         '502': { $ref: '#/components/responses/BadGateway' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
+  /api/v1/favorites:
+    get:
+      tags: [Items]
+      summary: Products used before
+      description: >-
+        The products the user added or edited in any list, newest first, also after the item
+        was deleted from its list, to add them again in one click. Read from the product history
+        of the backend; a product appears once (name compared case-insensitively) with its most
+        recent known department. At most 50.
+      operationId: listFavorites
+      responses:
+        '200':
+          description: The products, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Favorite' }
+              example:
+                data:
+                  - { name: milk, category: Dairy, last_used: '2026-12-05T16:14:23.242Z' }
+                  - { name: salad, category: Produce, last_used: '2026-12-05T16:14:23.241Z' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
   /api/v1/lists:
     get:
       tags: [Lists]
@@ -668,6 +699,18 @@ components:
           description: Supermarket department; `null` until categorized or set by hand.
         quantity: { type: number, minimum: 0 }
         last_added_at: { type: string, format: date-time }
+    Favorite:
+      type: object
+      required: [name, category, last_used]
+      properties:
+        name: { type: string }
+        category:
+          type: [string, 'null']
+          description: Most recent known department, `null` if the product was never categorized.
+        last_used:
+          type: [string, 'null']
+          format: date-time
+          description: When the product was last added or edited.
     ItemInput:
       type: object
       required: [item_name]

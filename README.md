@@ -37,6 +37,7 @@ All under `/api/v1` need a bearer token. Bodies are validated by the backend, wh
 | PATCH / DELETE | `/api/v1/lists/{listId}/items/{itemId}` | backend |
 | POST | `/api/v1/lists/{listId}/categorize` | backend, categorizer, backend (see below) |
 | GET | `/api/v1/departments` | categorizer: the 8 departments for the manual dropdown |
+| GET | `/api/v1/favorites` | backend: products used before (product history, kept after deletion), one per name, newest first |
 | POST | `/api/v1/lists/{listId}/share/telegram` | backend, categorizer, Telegram adapter (see below) |
 
 ### Categorize

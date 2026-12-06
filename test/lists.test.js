@@ -24,6 +24,7 @@ function setup(overrides = {}) {
         createItem: record('createItem', { data: { id: 11, item_name: 'eggs' } }),
         updateItem: record('updateItem', { data: { id: 10, quantity: 2 } }),
         deleteItem: record('deleteItem', null),
+        getRecentProducts: record('getRecentProducts', []),
     };
     for (const [name, result] of Object.entries(overrides)) backend[name] = record(name, result);
     const app = createApp({ ssoClient: { verify: async () => user }, backendClient: backend });
@@ -114,4 +115,28 @@ test('invalid JSON body gives 400', async () => {
     const res = await request(app).post('/api/v1/lists').set(...auth)
         .set('Content-Type', 'application/json').send('{bad');
     assert.equal(res.status, 400);
+});
+
+test('GET /favorites merges the history rows of the same product', async () => {
+    const { app, calls } = setup({
+        getRecentProducts: [
+            { product_id: 4, name: 'Milk', category: null, action_ts: '2026-12-05T16:15:00Z' },
+            { product_id: 3, name: 'bread', category: 'Bakery', action_ts: '2026-12-05T16:14:00Z' },
+            { product_id: 2, name: 'milk', category: 'Dairy', action_ts: '2026-12-05T16:13:00Z' },
+            { product_id: 1, name: 'bread', category: 'Pantry', action_ts: '2026-12-05T16:12:00Z' },
+        ],
+    });
+    const res = await request(app).get('/api/v1/favorites').set(...auth);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data, [
+        { name: 'Milk', category: 'Dairy', last_used: '2026-12-05T16:15:00Z' },
+        { name: 'bread', category: 'Bakery', last_used: '2026-12-05T16:14:00Z' },
+    ]);
+    assert.deepEqual(calls[0].args, ['tok']);
+});
+
+test('GET /favorites needs authentication', async () => {
+    const { app, calls } = setup();
+    assert.equal((await request(app).get('/api/v1/favorites')).status, 401);
+    assert.equal(calls.length, 0);
 });

@@ -49,6 +49,12 @@ function createBackendClient({ baseUrl, timeoutMs, fetchImpl = fetch }) {
         createItem: (token, listId, body) => call('POST', `/lists/${listId}/items`, { token, body }),
         updateItem: (token, listId, itemId, body) => call('PATCH', `/lists/${listId}/items/${itemId}`, { token, body }),
         deleteItem: (token, listId, itemId) => call('DELETE', `/lists/${listId}/items/${itemId}`, { token }),
+
+        // Products the user added or edited, newest first (they stay after the item is deleted).
+        // Only the most recent page: enough for suggestions.
+        getRecentProducts: async (token) => (await call('GET', '/product-history', {
+            token, query: { limit: PAGE_SIZE, offset: 0 },
+        })).data,
     };
 }
 

@@ -67,3 +67,11 @@ test('network failure becomes 503', async () => {
     });
     await assert.rejects(backend.getList('tok', '1'), { status: 503, message: 'Backend unavailable.' });
 });
+
+test('getRecentProducts reads the newest page of the product history', async () => {
+    const rows = [{ product_id: 1, name: 'milk', category: 'Dairy', action_ts: 'x' }];
+    const { backend, calls } = client([[200, { data: rows, limit: PAGE_SIZE, offset: 0 }]]);
+    assert.deepEqual(await backend.getRecentProducts('tok'), rows);
+    assert.equal(calls[0].url, `http://be/api/v1/product-history?limit=${PAGE_SIZE}&offset=0`);
+    assert.equal(calls[0].method, 'GET');
+});
