@@ -43,10 +43,11 @@ All under `/api/v1` need a bearer token. Bodies are validated by the backend, wh
 ### Categorize
 
 The Categorize button. The orchestrator reads all the items of the list, sends **only those
-with no category** to the categorizer `/categorize` (batches of 200, answers matched by
-position), then saves each answer with a `PATCH` on the item (5 in parallel). Items that
-already have a category, guessed before or set by the user, are never touched, so pressing the
-button again only handles the items added since.
+with no category or in `Other`** to the categorizer `/categorize` (batches of 200, answers matched by
+position), then saves each new answer with a `PATCH` on the item (5 in parallel). Items in any
+other department, guessed before or set by the user, are never touched. `Other` is checked again
+because USDA or the local model may have been unavailable the first time; an item that stays
+there counts as `skipped`.
 
 ```json
 { "data": {

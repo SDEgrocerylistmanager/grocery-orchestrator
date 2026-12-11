@@ -484,12 +484,12 @@ paths:
       - { $ref: '#/components/parameters/ListId' }
     post:
       tags: [Processes]
-      summary: Categorize the items without a department
+      summary: Categorize the items without a department or in Other
       description: |
         Composes backend, categorizer and backend. Reads all the items of the list, sends **only
-        those with no category** to the categorizer, then saves each answer on its item. Items that
-        already have a category are never touched, so pressing the button again only handles the
-        items added since.
+        those with no category or in `Other`** to the categorizer, then saves each new answer on
+        its item. Items in any other department are never touched. An item that stays in `Other`
+        is not saved again and counts as `skipped`.
 
         If the categorizer fails nothing is written (`502`/`503`). The backend has no multi-item
         transaction: an item that could not be saved is listed in `summary.failed` and the answer

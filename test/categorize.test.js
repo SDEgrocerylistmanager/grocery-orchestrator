@@ -54,13 +54,28 @@ test('only items without a category are sent and saved', async () => {
 });
 
 test('nothing to do: the categorizer is not called', async () => {
-    const done = items.map((i) => ({ ...i, category: 'Other' }));
+    const done = items.map((i) => ({ ...i, category: 'Dairy' }));
     const { app, categorizerCalls, patches } = setup({ getAllItems: async () => done });
     const res = await request(app).post('/api/v1/lists/7/categorize').set(...auth);
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.data.summary, { categorized: 0, skipped: 3, failed: [] });
     assert.equal(categorizerCalls.length, 0);
     assert.equal(patches.length, 0);
+});
+
+test('items in Other are checked again, and saved only if a department is found', async () => {
+    const mixed = [
+        { ...items[0], category: 'Other' }, // milk: now Dairy
+        items[1], // soap, Household: not touched
+        { ...items[2], item_name: 'zzz', category: 'Other' }, // still unknown
+    ];
+    const { app, categorizerCalls, patches } = setup({ getAllItems: async () => mixed });
+    const res = await request(app).post('/api/v1/lists/7/categorize').set(...auth);
+    assert.equal(res.status, 200);
+    assert.deepEqual(categorizerCalls[0].map((i) => i.name), ['milk', 'zzz']);
+    assert.deepEqual(patches.map((p) => [p.itemId, p.body.category]), [['1', 'Dairy']]);
+    assert.deepEqual(res.body.data.summary, { categorized: 1, skipped: 2, failed: [] });
+    assert.deepEqual(res.body.data.items.map((i) => i.category), ['Dairy', 'Household', 'Other']);
 });
 
 test('categorizer down: 503 and nothing is written', async () => {
