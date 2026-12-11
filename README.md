@@ -113,7 +113,8 @@ Copy `.env.example` to `.env`.
 | `BACKEND_URL` | `http://localhost:8080` | Backend (`db-backend` for now) |
 | `CATEGORIZER_URL` | `http://localhost:8003` | `grocery-categorizer` |
 | `TELEGRAM_ADAPTER_URL` | `http://localhost:8005` | `grocery-telegram-adapter` |
-| `REQUEST_TIMEOUT_MS` | `5000` | Timeout of each downstream call |
+| `REQUEST_TIMEOUT_MS` | `5000` | Timeout of each downstream call, except the categorizer |
+| `CATEGORIZER_TIMEOUT_MS` | `30000` | Timeout of the calls to the categorizer (it may wait for USDA and a local model) |
 
 ## Development
 

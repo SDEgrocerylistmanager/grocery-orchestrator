@@ -22,7 +22,9 @@ function createApp({
     const backend = backendClient
         || createBackendClient({ baseUrl: config.backendUrl, timeoutMs: config.timeoutMs });
     const categorizer = categorizerClient
-        || createCategorizerClient({ baseUrl: config.categorizerUrl, timeoutMs: config.timeoutMs });
+        || createCategorizerClient({
+            baseUrl: config.categorizerUrl, timeoutMs: config.categorizerTimeoutMs,
+        });
     const telegram = telegramClient
         || createTelegramClient({ baseUrl: config.telegramAdapterUrl, timeoutMs: config.timeoutMs });
     const listService = createListService({ backend });
