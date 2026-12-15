@@ -80,15 +80,14 @@ items without one, or with a category that is not one of the 8 departments, go u
 | `503` | Adapter, categorizer or Telegram unavailable, or bot token missing |
 
 Linking: the user sends `/start` to the bot, which answers with the chat id; the frontend saves
-it with `PUT /api/v1/me/telegram`. **Pending:** `db-backend` does not accept
-`telegram_chat_id` in `PATCH /auth/me` yet, so saving answers `400` until it does.
+it with `PUT /api/v1/me/telegram`, which stores it as `telegram_chat_id` through `PATCH /auth/me`
+of `db-backend`.
 
 Ids must be positive integers, otherwise `400` before calling the backend. Downstream
 failures: service unreachable or timed out `503`; unexpected answer, or the backend refusing a
 token the SSO accepted (usually a wrong `AUTHENTIK_ISSUER` in the backend), `502`.
 
-The backend API is used only in `src/clients/backendClient.js` (today `db-backend`); when the
-real Grocery Backend is ready, that file is the one to adapt.
+The backend API (`db-backend`) is used only in `src/clients/backendClient.js`.
 
 ## Authentication
 
@@ -99,10 +98,6 @@ token is forwarded unchanged to downstream services.
 Known limit: `/auth/verify` accepts only Authentik (RS256) tokens, so the HS256 tokens issued
 by the local login of `db-backend` are rejected here.
 
-Known issue to verify with the real stack: `list_items.category` references `categories(name)`
-and that table is not seeded yet, so saving a category from the categorizer fails until the
-eight departments (`GET /departments` of the categorizer) are added to the database.
-
 ## Configuration
 
 Copy `.env.example` to `.env`.
@@ -111,11 +106,11 @@ Copy `.env.example` to `.env`.
 |---|---|---|
 | `PORT` | `8004` | Listening port |
 | `SSO_URL` | `http://localhost:8002` | `grocery-sso-service` |
-| `BACKEND_URL` | `http://localhost:8080` | Backend (`db-backend` for now) |
+| `BACKEND_URL` | `http://localhost:8080` | `db-backend` |
 | `CATEGORIZER_URL` | `http://localhost:8003` | `grocery-categorizer` |
 | `TELEGRAM_ADAPTER_URL` | `http://localhost:8005` | `grocery-telegram-adapter` |
 | `REQUEST_TIMEOUT_MS` | `5000` | Timeout of each downstream call, except the categorizer |
-| `CATEGORIZER_TIMEOUT_MS` | `30000` | Timeout of the calls to the categorizer (it may wait for USDA and a local model) |
+| `CATEGORIZER_TIMEOUT_MS` | `30000` | Timeout of the calls to the categorizer (it may wait for USDA and a local model). `grocery-deploy` sets `90000`; keep it longer than the categorizer's `OLLAMA_TIMEOUT` |
 
 ## Development
 
