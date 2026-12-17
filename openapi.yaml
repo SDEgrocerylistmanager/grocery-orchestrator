@@ -587,7 +587,7 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/BadGateway' }
         '503':
-          description: A service is down, Telegram is unreachable, or the bot token is not configured.
+          description: A service is down, Telegram is unreachable, or the bot token is missing or rejected.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
