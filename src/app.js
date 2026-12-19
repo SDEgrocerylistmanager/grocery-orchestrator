@@ -49,7 +49,7 @@ function createApp({
     app.use(express.json());
 
     app.get('/health', (req, res) => res.json({ status: 'ok' }));
-    mountDocs(app);
+    mountDocs(app, { publicUrl: config.publicUrl });
     app.use('/api/v1', authenticate(sso), createApiRouter({
         backend, categorizer, listService, categorizeService, shareService,
     }));

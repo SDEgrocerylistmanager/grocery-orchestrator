@@ -6,6 +6,8 @@ function trimSlash(url) {
 function loadConfig(env = process.env) {
     return {
         port: Number(env.PORT || 8004),
+        // The URL browsers use to reach this service, shown as the server in the API docs
+        publicUrl: trimSlash(env.PUBLIC_ORCHESTRATOR_URL || 'http://localhost:8004'),
         timeoutMs: Number(env.REQUEST_TIMEOUT_MS || 5000),
         // The categorizer may wait for USDA and for a local model: give it more time
         categorizerTimeoutMs: Number(env.CATEGORIZER_TIMEOUT_MS || 30000),

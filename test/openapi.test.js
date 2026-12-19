@@ -5,12 +5,14 @@ const Ajv2020 = require('ajv/dist/2020');
 const addFormats = require('ajv-formats');
 const request = require('supertest');
 const { createApp } = require('../src/app');
-const { loadSpec } = require('../src/docs');
+const { loadConfig } = require('../src/config');
+const { loadSpec, mountDocs } = require('../src/docs');
 
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 
-function buildApp() {
+function buildApp(env = {}) {
     return createApp({
+        config: loadConfig(env),
         ssoClient: {}, backendClient: {}, categorizerClient: {}, telegramClient: {},
     });
 }
@@ -100,4 +102,29 @@ test('the document is served at /openapi.json and /api/docs without a token', as
     const ui = await request(app).get('/api/docs/');
     assert.equal(ui.status, 200);
     assert.match(ui.text, /swagger-ui/);
+});
+
+test('the served server is PUBLIC_ORCHESTRATOR_URL, without trailing slash', async () => {
+    const app = buildApp({ PUBLIC_ORCHESTRATOR_URL: 'https://example.test/orchestrator/' });
+    const json = await request(app).get('/openapi.json');
+    assert.deepEqual(json.body.servers.map((s) => s.url), ['https://example.test/orchestrator']);
+
+    // Swagger UI embeds the document in its init script
+    const init = await request(app).get('/api/docs/swagger-ui-init.js');
+    assert.equal(init.status, 200);
+    assert.match(init.text, /"url": "https:\/\/example\.test\/orchestrator"/);
+    assert.doesNotMatch(init.text, /localhost:8004/);
+});
+
+test('without PUBLIC_ORCHESTRATOR_URL the server is http://localhost:8004', async () => {
+    for (const env of [{}, { PUBLIC_ORCHESTRATOR_URL: '' }]) {
+        const json = await request(buildApp(env)).get('/openapi.json');
+        assert.deepEqual(json.body.servers.map((s) => s.url), ['http://localhost:8004']);
+    }
+});
+
+test('serving a public URL does not change the loaded spec', async () => {
+    const spec = loadSpec();
+    mountDocs({ get() {}, use() {} }, { publicUrl: 'https://example.test/orchestrator', spec });
+    assert.deepEqual(spec, loadSpec());
 });

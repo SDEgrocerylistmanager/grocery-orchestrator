@@ -105,6 +105,7 @@ Copy `.env.example` to `.env`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `8004` | Listening port |
+| `PUBLIC_ORCHESTRATOR_URL` | `http://localhost:8004` | URL browsers use to reach this service, the server that **Try it out** calls in `/api/docs`. Trailing slashes are removed. `grocery-deploy` sets `https://<host>/orchestrator/` |
 | `SSO_URL` | `http://localhost:8002` | `grocery-sso-service` |
 | `BACKEND_URL` | `http://localhost:8080` | `db-backend` |
 | `CATEGORIZER_URL` | `http://localhost:8003` | `grocery-categorizer` |

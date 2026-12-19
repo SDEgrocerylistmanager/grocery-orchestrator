@@ -10,10 +10,19 @@ function loadSpec() {
     return YAML.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
 }
 
+// A copy of the spec whose only server is publicUrl, so that "Try it out" calls the URL the
+// browser opened the docs from (behind the reverse proxy, not localhost:8004).
+function withServer(spec, publicUrl) {
+    if (!publicUrl) return spec;
+    return { ...spec, servers: [{ url: publicUrl, description: 'This orchestrator' }] };
+}
+
 // GET /openapi.json (the raw document) and /api/docs (Swagger UI), no token needed.
-function mountDocs(app, spec = loadSpec()) {
-    app.get('/openapi.json', (req, res) => res.json(spec));
-    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(spec));
+// serveFiles binds the Swagger UI files to this spec: serve keeps one spec for the whole process.
+function mountDocs(app, { publicUrl, spec = loadSpec() } = {}) {
+    const served = withServer(spec, publicUrl);
+    app.get('/openapi.json', (req, res) => res.json(served));
+    app.use('/api/docs', swaggerUi.serveFiles(served), swaggerUi.setup(served));
 }
 
 module.exports = { loadSpec, mountDocs, SPEC_PATH };
