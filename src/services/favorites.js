@@ -20,4 +20,4 @@ function mergeHistory(rows) {
     return [...byName.values()].slice(0, MAX_FAVORITES);
 }
 
-module.exports = { mergeHistory, MAX_FAVORITES };
+module.exports = { mergeHistory };
