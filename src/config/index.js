@@ -13,7 +13,25 @@ function loadConfig(env = process.env) {
         backendUrl: trimSlash(env.BACKEND_URL || 'http://localhost:8080'),
         categorizerUrl: trimSlash(env.CATEGORIZER_URL || 'http://localhost:8003'),
         telegramAdapterUrl: trimSlash(env.TELEGRAM_ADAPTER_URL || 'http://localhost:8005'),
+        trustProxy: parseTrustProxy(env.TRUST_PROXY),
     };
 }
 
-module.exports = { loadConfig };
+// The Express "trust proxy" setting, or undefined to leave it unset (reached directly).
+// A number is a count of trusted hops: Express reads the string "1" as an IP address.
+// Anything else is a comma-separated list of addresses, subnets, loopback, linklocal or
+// uniquelocal. true is refused: it trusts every hop, so any client could spoof
+// X-Forwarded-For and get a rate limit bucket of its own on every request.
+function parseTrustProxy(value) {
+    const text = (value ?? '').trim();
+    if (text === '') return undefined;
+    if (/^\d+$/.test(text)) return Number(text);
+    if (text.toLowerCase() === 'false') return false;
+    if (text.toLowerCase() === 'true') {
+        throw new Error('TRUST_PROXY=true trusts every client to set X-Forwarded-For. '
+            + 'Set the number of proxy hops (e.g. 1) or the proxy addresses instead.');
+    }
+    return text;
+}
+
+module.exports = { loadConfig, parseTrustProxy };

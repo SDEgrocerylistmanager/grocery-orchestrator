@@ -111,6 +111,7 @@ Copy `.env.example` to `.env`.
 | `TELEGRAM_ADAPTER_URL` | `http://localhost:8005` | `grocery-telegram-adapter` |
 | `REQUEST_TIMEOUT_MS` | `5000` | Timeout of each downstream call, except the categorizer |
 | `CATEGORIZER_TIMEOUT_MS` | `30000` | Timeout of the calls to the categorizer (it may wait for USDA and a local model). `grocery-deploy` sets `90000`; keep it longer than the categorizer's `OLLAMA_TIMEOUT` |
+| `TRUST_PROXY` | unset | Proxies trusted for `X-Forwarded-For`, so the rate limiter counts each client apart: a number of hops, or comma-separated addresses, subnets, `loopback`, `linklocal`, `uniquelocal`. Unset when reached directly. `true` is refused (any client could spoof its address). `grocery-deploy` sets `1`, its nginx |
 
 ## Development
 

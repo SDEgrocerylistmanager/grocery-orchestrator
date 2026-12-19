@@ -32,6 +32,8 @@ function createApp({
     const shareService = createShareService({ backend, categorizer, telegram });
     const app = express();
 
+    // Behind the reverse proxy req.ip must be the client, not the proxy: the limiter keys on it
+    if (config.trustProxy !== undefined) app.set('trust proxy', config.trustProxy);
     app.use(rateLimit({
         windowMs: 30 * 1000,
         limit: 120,
