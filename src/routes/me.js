@@ -12,6 +12,13 @@ function createMeRouter({ backend }) {
         res.json({ data: { ...req.user, telegram_chat_id: profile.telegram_chat_id ?? null } });
     });
 
+    // Deletes the account in the backend (lists, items, history, Telegram link). The browser
+    // then deletes the Authentik login through the SSO service (GET /auth/delete-account).
+    router.delete('/', async (req, res) => {
+        await backend.deleteMe(req.token);
+        res.status(204).end();
+    });
+
     // Saves the chat id the bot gave to the user
     router.put('/telegram', async (req, res) => {
         const raw = req.body?.chat_id;

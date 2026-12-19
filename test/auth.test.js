@@ -36,6 +36,32 @@ test('a valid token reaches the route and the token is forwarded to the SSO', as
     assert.equal(received, 'good');
 });
 
+test('DELETE /me deletes the account in the backend with the user token', async () => {
+    let deletedWith;
+    const app = createApp({
+        ssoClient: { verify: async () => user },
+        backendClient: { deleteMe: async (token) => { deletedWith = token; return null; } },
+    });
+    const res = await request(app).delete('/api/v1/me').set('Authorization', 'Bearer good');
+    assert.equal(res.status, 204);
+    assert.equal(deletedWith, 'good');
+});
+
+test('DELETE /me needs a token and reports backend failures', async () => {
+    let called = false;
+    const app = createApp({
+        ssoClient: { verify: async () => user },
+        backendClient: {
+            deleteMe: async () => { called = true; throw new HttpError(503, 'Backend unavailable.'); },
+        },
+    });
+    assert.equal((await request(app).delete('/api/v1/me')).status, 401);
+    assert.equal(called, false);
+    const res = await request(app).delete('/api/v1/me').set('Authorization', 'Bearer good');
+    assert.equal(res.status, 503);
+    assert.deepEqual(res.body, { error: 'Backend unavailable.' });
+});
+
 test('a token refused by the SSO gives 401', async () => {
     const app = appWith(async () => { throw new HttpError(401, 'Invalid or expired token.'); });
     const res = await request(app).get('/api/v1/me').set('Authorization', 'Bearer bad');

@@ -105,6 +105,23 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/BadGateway' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Profile]
+      summary: Delete the account
+      description: |
+        Deletes the user's account in the backend, with all their lists, items, favorites and the
+        Telegram link. It cannot be undone.
+
+        The Authentik login is not deleted here: afterwards the frontend sends the browser to the
+        SSO service (`GET /auth/delete-account`), which opens Authentik's account deletion page.
+        If the user logs in again without deleting it, they start with a new, empty account.
+      operationId: deleteMe
+      responses:
+        '204': { description: Account deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
   /api/v1/me/telegram:
     put:

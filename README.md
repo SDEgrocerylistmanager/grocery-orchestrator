@@ -27,6 +27,7 @@ All under `/api/v1` need a bearer token. Bodies are validated by the backend, wh
 | GET | `/health` | none (no token) |
 | GET | `/api/docs`, `/openapi.json` | none (no token): this API's documentation |
 | GET | `/api/v1/me` | SSO identity of the token, plus `telegram_chat_id` from the backend |
+| DELETE | `/api/v1/me` | backend: deletes the account with its lists, items and history (the frontend then deletes the Authentik login through the SSO service) |
 | PUT | `/api/v1/me/telegram` | backend: saves `{ "chat_id": "123456789" }` (the id the bot sent) |
 | DELETE | `/api/v1/me/telegram` | backend: unlinks Telegram |
 | GET | `/api/v1/lists?limit=&offset=` | backend |

@@ -36,6 +36,14 @@ test('204 answers return null', async () => {
     assert.equal(await backend.deleteList('tok', '1'), null);
 });
 
+test('deleteMe deletes the backend profile of the token owner', async () => {
+    const { backend, calls } = client([[204]]);
+    assert.equal(await backend.deleteMe('tok'), null);
+    assert.equal(calls[0].url, 'http://be/api/v1/auth/me');
+    assert.equal(calls[0].method, 'DELETE');
+    assert.equal(calls[0].headers.Authorization, 'Bearer tok');
+});
+
 test('getAllItems reads every page', async () => {
     const full = Array.from({ length: PAGE_SIZE }, (_, i) => ({ id: i }));
     const { backend, calls } = client([[200, { data: full }], [200, { data: [{ id: 'last' }] }]]);

@@ -38,6 +38,8 @@ function createBackendClient({ baseUrl, timeoutMs, fetchImpl = fetch }) {
     return {
         getMe: async (token) => (await call('GET', '/auth/me', { token })).data,
         updateMe: (token, body) => call('PATCH', '/auth/me', { token, body }),
+        // The account with its lists, items and history
+        deleteMe: (token) => call('DELETE', '/auth/me', { token }),
 
         listLists: (token, query) => call('GET', '/lists', { token, query }),
         createList: (token, body) => call('POST', '/lists', { token, body }),
