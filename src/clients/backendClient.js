@@ -52,8 +52,8 @@ function createBackendClient({ baseUrl, timeoutMs, fetchImpl = fetch }) {
         updateItem: (token, listId, itemId, body) => call('PATCH', `/lists/${listId}/items/${itemId}`, { token, body }),
         deleteItem: (token, listId, itemId) => call('DELETE', `/lists/${listId}/items/${itemId}`, { token }),
 
-        // Products the user added or edited, newest first (they stay after the item is deleted).
-        // Only the most recent page: enough for suggestions.
+        // Products the user added or edited, highest frecency score first (they stay after the
+        // item is deleted). Only the first page: the 100 most used, enough for suggestions.
         getRecentProducts: async (token) => (await call('GET', '/product-history', {
             token, query: { limit: PAGE_SIZE, offset: 0 },
         })).data,

@@ -209,14 +209,16 @@ paths:
       tags: [Items]
       summary: Products used before
       description: >-
-        The products the user added or edited in any list, newest first, also after the item
-        was deleted from its list, to add them again in one click. Read from the product history
-        of the backend; a product appears once (name compared case-insensitively) with its most
-        recent known department. At most 50.
+        The products the user added or edited in any list, also after the item was deleted from
+        its list, to add them again in one click. Most used first (frecency): every add counts 1
+        and the weight of past adds halves every 30 days; renames and department changes count 0.
+        Read from the product history of the backend; a product appears once (name compared
+        case-insensitively) with the scores of its rows added up and its most recent known
+        department. At most 50.
       operationId: listFavorites
       responses:
         '200':
-          description: The products, newest first.
+          description: The products, highest score first.
           content:
             application/json:
               schema:
@@ -228,8 +230,8 @@ paths:
                     items: { $ref: '#/components/schemas/Favorite' }
               example:
                 data:
-                  - { name: milk, category: Dairy, last_used: '2026-12-05T16:14:23.242Z' }
-                  - { name: salad, category: Produce, last_used: '2026-12-05T16:14:23.241Z' }
+                  - { name: milk, category: Dairy, last_used: '2026-12-05T16:14:23.242Z', score: 3.84 }
+                  - { name: salad, category: Produce, last_used: '2026-12-05T16:14:23.241Z', score: 1 }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/BadGateway' }
@@ -718,7 +720,7 @@ components:
         last_added_at: { type: string, format: date-time }
     Favorite:
       type: object
-      required: [name, category, last_used]
+      required: [name, category, last_used, score]
       properties:
         name: { type: string }
         category:
@@ -728,6 +730,11 @@ components:
           type: [string, 'null']
           format: date-time
           description: When the product was last added or edited.
+        score:
+          type: number
+          minimum: 0
+          description: >-
+            Frecency used for the order: each add counts 1 and its weight halves every 30 days.
     ItemInput:
       type: object
       required: [item_name]

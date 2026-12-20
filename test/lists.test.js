@@ -117,22 +117,41 @@ test('invalid JSON body gives 400', async () => {
     assert.equal(res.status, 400);
 });
 
-test('GET /favorites merges the history rows of the same product', async () => {
+test('GET /favorites merges the history rows of the same product, adding up their scores', async () => {
     const { app, calls } = setup({
-        getRecentProducts: [
-            { product_id: 4, name: 'Milk', category: null, action_ts: '2026-12-05T16:15:00Z' },
-            { product_id: 3, name: 'bread', category: 'Bakery', action_ts: '2026-12-05T16:14:00Z' },
-            { product_id: 2, name: 'milk', category: 'Dairy', action_ts: '2026-12-05T16:13:00Z' },
-            { product_id: 1, name: 'bread', category: 'Pantry', action_ts: '2026-12-05T16:12:00Z' },
+        getRecentProducts: [ // highest score first, as the backend sends them
+            { product_id: 3, name: 'bread', category: 'Bakery', action_ts: '2026-12-05T16:14:00Z', score: 1.2 },
+            { product_id: 4, name: 'Milk', category: null, action_ts: '2026-12-05T16:15:00Z', score: 0.8 },
+            { product_id: 2, name: 'milk', category: 'Dairy', action_ts: '2026-12-05T16:13:00Z', score: 0.8 },
+            { product_id: 1, name: 'bread', category: 'Pantry', action_ts: '2026-12-05T16:12:00Z', score: 0 },
         ],
     });
     const res = await request(app).get('/api/v1/favorites').set(...auth);
     assert.equal(res.status, 200);
+    // Two rows of Milk (0.8 + 0.8) overtake bread (1.2 + 0); the newest name and
+    // the newest known department are kept
     assert.deepEqual(res.body.data, [
-        { name: 'Milk', category: 'Dairy', last_used: '2026-12-05T16:15:00Z' },
-        { name: 'bread', category: 'Bakery', last_used: '2026-12-05T16:14:00Z' },
+        { name: 'Milk', category: 'Dairy', last_used: '2026-12-05T16:15:00Z', score: 1.6 },
+        { name: 'bread', category: 'Bakery', last_used: '2026-12-05T16:14:00Z', score: 1.2 },
     ]);
     assert.deepEqual(calls[0].args, ['tok']);
+});
+
+test('GET /favorites keeps the newest department and puts the most recent first on equal scores', async () => {
+    const { app } = setup({
+        getRecentProducts: [
+            { product_id: 1, name: 'Eggs', category: 'Other', action_ts: '2026-12-05T10:00:00Z', score: 2 },
+            { product_id: 5, name: 'Tea', category: null, action_ts: '2026-12-05T09:00:00Z', score: 1 },
+            { product_id: 6, name: 'Coffee', category: null, action_ts: '2026-12-05T12:00:00Z', score: 1 },
+            { product_id: 2, name: 'eggs', category: 'Dairy', action_ts: '2026-12-05T11:00:00Z', score: 0 },
+        ],
+    });
+    const res = await request(app).get('/api/v1/favorites').set(...auth);
+    assert.deepEqual(res.body.data, [
+        { name: 'eggs', category: 'Dairy', last_used: '2026-12-05T11:00:00Z', score: 2 },
+        { name: 'Coffee', category: null, last_used: '2026-12-05T12:00:00Z', score: 1 },
+        { name: 'Tea', category: null, last_used: '2026-12-05T09:00:00Z', score: 1 },
+    ]);
 });
 
 test('GET /favorites needs authentication', async () => {
