@@ -20,6 +20,8 @@ function mergeHistory(rows) {
             category: row.category ?? null,
             last_used: row.action_ts ?? null,
             score: Number(row.score) || 0,
+            // When the department was seen (working field, removed before returning)
+            categoryAt: row.category ? time(row.action_ts) : -Infinity,
         };
         const seen = byName.get(key);
         if (seen) foldInto(seen, entry);
@@ -27,14 +29,24 @@ function mergeHistory(rows) {
     }
     return [...byName.values()]
         .sort((a, b) => b.score - a.score || time(b.last_used) - time(a.last_used))
-        .slice(0, MAX_FAVORITES);
+        .slice(0, MAX_FAVORITES)
+        .map(({ categoryAt, ...favorite }) => favorite);
 }
 
-// `seen` and `entry` are two history rows of the same product (same name, case
-// ignored), in score order, not time order. Change `seen` in place so that it
-// stands for both: { name, category, last_used, score }.
+// Folds `entry` into `seen`, two history rows of the same product (same name,
+// case ignored), met in score order, not time order. The scores add up; the name
+// and last_used come from the newer row; the department from the newest row
+// that has one, so a newer row without a department does not erase it.
 function foldInto(seen, entry) {
-    // TODO: your fold step (see the request in the conversation)
+    seen.score += entry.score;
+    if (time(entry.last_used) > time(seen.last_used)) {
+        seen.name = entry.name;
+        seen.last_used = entry.last_used;
+    }
+    if (entry.categoryAt > seen.categoryAt) {
+        seen.category = entry.category;
+        seen.categoryAt = entry.categoryAt;
+    }
 }
 
 module.exports = { mergeHistory };
