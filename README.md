@@ -2,7 +2,7 @@
 
 # grocery-orchestrator
 
-Process-centric service of the Grocery List Manager. The frontend talks only to it; it
+Process-centric service of GroLiM. The frontend talks only to it; it
 validates the user's token through `grocery-sso-service` and composes the other services
 (backend, categorizer, Telegram adapter) to complete a request. It is stateless and never
 touches the database.
