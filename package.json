@@ -1,7 +1,7 @@
 {
   "name": "grocery-orchestrator",
   "version": "0.1.0",
-  "description": "Grocery List Manager process-centric orchestrator",
+  "description": "GroLiM process-centric orchestrator",
   "homepage": "https://github.com/SDEgrocerylistmanager/grocery-orchestrator#readme",
   "repository": {
     "type": "git",

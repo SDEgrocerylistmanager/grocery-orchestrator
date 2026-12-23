@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Grocery Orchestrator
+  title: GroLiM Orchestrator
   version: 0.1.0
   description: |
-    Process-centric service of the Grocery List Manager and the only entry point of the frontend.
+    Process-centric service of GroLiM and the only entry point of the frontend.
     It validates the bearer token through `grocery-sso-service` and composes the backend, the
     categorizer and the Telegram adapter. It is stateless and never touches the database.
 
